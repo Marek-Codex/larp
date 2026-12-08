@@ -1972,6 +1972,8 @@ pub(super) fn discard_motion() {
     f.vy = 0.0;
     f.last = None;
     f.last_motion = None;
+    let mut d = DRAG.lock().unwrap_or_else(|e| e.into_inner());
+    d.wheel = None;
 }
 
 /// The saved look sensitivity (`controls.ini` `sensitivity`, `LARP_MOUSE_SENS`;
@@ -5355,5 +5357,28 @@ mod tests {
         // Closing radial wheel immediately clears and recenters the slot.
         assert_eq!(advance_drag(&mut slot, false, 40.0, 40.0, range, false), None);
         assert_eq!(advance_drag(&mut slot, true, 0.0, 0.0, range, false), Some((0.0, 0.0)));
+    }
+
+    #[test]
+    fn discard_motion_clears_radial_wheel_virtual_stick() {
+        let _guard = MOUSE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let range = wheel_stick_range(1.0);
+        {
+            let mut d = DRAG.lock().unwrap_or_else(|e| e.into_inner());
+            d.wheel = None;
+            assert_eq!(
+                advance_drag(&mut d.wheel, true, range, 0.0, range, false),
+                Some((1.0, 0.0))
+            );
+        }
+        discard_motion();
+        let mut d = DRAG.lock().unwrap_or_else(|e| e.into_inner());
+        assert_eq!(
+            advance_drag(&mut d.wheel, true, 0.0, 0.0, range, false),
+            Some((0.0, 0.0))
+        );
+        d.wheel = None;
     }
 }
